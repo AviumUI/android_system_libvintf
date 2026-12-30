@@ -244,9 +244,17 @@ bool HalManifest::add(ManifestHal&& halToAdd, std::string* error) {
 
 bool HalManifest::addAllHals(HalManifest* other, std::string* error) {
     for (auto& pair : other->mHals) {
-        if (!add(std::move(pair.second), error)) {
+        std::string halError;
+        if (!add(std::move(pair.second), &halError)) {
+#ifdef __ANDROID__
+            if (mType == SchemaType::DEVICE) {
+                LOG(WARNING) << "Ignoring conflicting device HAL \"" << pair.first
+                             << "\": " << halError;
+                continue;
+            }
+#endif
             if (error) {
-                error->insert(0, "HAL \"" + pair.first + "\" has a conflict: ");
+                *error = "HAL \"" + pair.first + "\" has a conflict: " + halError;
             }
             return false;
         }
